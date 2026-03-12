@@ -9,12 +9,12 @@
 
 ## 기술 스택
 
-| 구분 | 기술 | 용도 |
-|------|------|------|
-| 백엔드 | FastAPI (Python) | API 서버, 파이프라인 오케스트레이션 |
-| 프론트엔드 | Next.js (App Router) + TypeScript + Tailwind CSS | 브라우저 클라이언트 |
-| 텍스트 분석 | Anthropic Claude API (claude-sonnet-4-20250514) | 장면 분석 + 이미지 프롬프트 생성 |
-| 이미지 생성 | Leonardo AI API (Phoenix 1.0) | 삽화 이미지 생성 |
+| 구분        | 기술                                             | 용도                                |
+| ----------- | ------------------------------------------------ | ----------------------------------- |
+| 백엔드      | FastAPI (Python)                                 | API 서버, 파이프라인 오케스트레이션 |
+| 프론트엔드  | Next.js (App Router) + TypeScript + Tailwind CSS | 브라우저 클라이언트                 |
+| 텍스트 분석 | Anthropic Claude API (claude-sonnet-4-20250514)  | 장면 분석 + 이미지 프롬프트 생성    |
+| 이미지 생성 | Leonardo AI API (Phoenix 1.0)                    | 삽화 이미지 생성                    |
 
 ## 프로젝트 구조
 
@@ -93,14 +93,14 @@ wtnovel-pipeline/
 
 ## API 엔드포인트
 
-| Method | Path | 설명 |
-|--------|------|------|
-| POST | `/api/jobs` | 파이프라인 작업 생성 (text, max_illustrations, style) |
-| GET | `/api/jobs/{id}/events` | SSE 실시간 진행상황 스트림 |
-| GET | `/api/jobs/{id}/result` | 완성된 결과물 조회 (paragraphs 배열) |
-| GET | `/api/jobs/{id}/images/{idx}` | 개별 이미지 파일 서빙 |
-| POST | `/api/jobs/{id}/regenerate/{idx}` | 특정 삽화 1장 재생성 |
-| GET | `/api/jobs/{id}/download` | HTML 파일 다운로드 |
+| Method | Path                              | 설명                                                  |
+| ------ | --------------------------------- | ----------------------------------------------------- |
+| POST   | `/api/jobs`                       | 파이프라인 작업 생성 (text, max_illustrations, style) |
+| GET    | `/api/jobs/{id}/events`           | SSE 실시간 진행상황 스트림                            |
+| GET    | `/api/jobs/{id}/result`           | 완성된 결과물 조회 (paragraphs 배열)                  |
+| GET    | `/api/jobs/{id}/images/{idx}`     | 개별 이미지 파일 서빙                                 |
+| POST   | `/api/jobs/{id}/regenerate/{idx}` | 특정 삽화 1장 재생성                                  |
+| GET    | `/api/jobs/{id}/download`         | HTML 파일 다운로드                                    |
 
 ## 환경변수
 
@@ -115,11 +115,21 @@ LEONARDO_API_KEY=...             # Leonardo AI API (이미지 생성)
 
 ```bash
 # 백엔드 (터미널 1)
+
+## 가상환경 실행
+python3 -m venv .venv
 source .venv/bin/activate
+
+## 의존성 설치
+cd backend
+pip install -r requirements.txt
+
+## 실행
 cd backend && uvicorn main:app --reload --port 8000
 
+
 # 프론트엔드 (터미널 2)
-cd frontend && npm run dev
+cd frontend && npm install && npm run dev
 # → http://localhost:3000 접속
 ```
 
@@ -136,6 +146,7 @@ cd frontend && npm run dev
 ## 진행 상황
 
 ### 완료된 작업
+
 - [x] 프로젝트 구조 설계 및 초기 세팅
 - [x] 백엔드 파이프라인 전체 구현 (reader → analyzer → prompt_gen → image_gen → composer → orchestrator)
 - [x] 백엔드 API 엔드포인트 6개 구현 (jobs CRUD, SSE, 이미지 서빙, 재생성, HTML 다운로드)
@@ -150,6 +161,7 @@ cd frontend && npm run dev
 - [x] E2E 동작 확인 완료 (텍스트 입력 → 장면 분석 → 이미지 생성 → 결과 출력)
 
 ### 미구현 (v2 이후)
+
 - [ ] 캐릭터 일관성 유지 (캐릭터 시트 기반)
 - [ ] 다회차(에피소드) 일괄 처리
 - [ ] 스타일 커스터마이징 대시보드
@@ -163,29 +175,32 @@ cd frontend && npm run dev
 ## 핵심 코드 설명
 
 ### orchestrator.py
+
 - `jobs` dict: 인메모리 작업 저장소 (job_id → JobState)
 - `job_events` dict: SSE 이벤트 큐 (job_id → asyncio.Queue)
 - `run_pipeline()`: BackgroundTasks로 실행되며, 각 단계마다 `_emit()`으로 SSE 이벤트 발행
 - 이미지 생성은 `asyncio.gather()`로 병렬 처리
 
 ### image_gen.py (Leonardo AI)
+
 - POST로 생성 요청 → generationId 수신
 - 2초 간격 폴링으로 완료 대기 (최대 120초)
 - 완료 시 이미지 URL에서 다운로드 → 로컬 저장
 
 ### usePipeline.ts (프론트엔드)
+
 - `phase`: "input" | "progress" | "result" 3단계 UI 전환
 - `EventSource`로 SSE 구독, 이벤트마다 상태 업데이트
 - 완료 시 자동으로 결과 조회 → result 화면 전환
 
 ## Leonardo AI 참고 모델 ID
 
-| 모델 | ID |
-|------|-----|
-| Phoenix 1.0 | `de7d3faf-762f-48e0-b3b7-9d0ac3a3fcf3` |
-| Phoenix 0.9 | `6b645e3a-d64f-4341-a6d8-7a3690fbf042` |
-| Anime XL | `e71a1c2f-4f80-4800-934f-2c68979d8cc8` |
-| Flux Dev | `b2614463-296c-462a-9586-aafdb8f00e36` |
+| 모델         | ID                                     |
+| ------------ | -------------------------------------- |
+| Phoenix 1.0  | `de7d3faf-762f-48e0-b3b7-9d0ac3a3fcf3` |
+| Phoenix 0.9  | `6b645e3a-d64f-4341-a6d8-7a3690fbf042` |
+| Anime XL     | `e71a1c2f-4f80-4800-934f-2c68979d8cc8` |
+| Flux Dev     | `b2614463-296c-462a-9586-aafdb8f00e36` |
 | Flux Schnell | `1dd50843-d653-4516-a8e3-f0238ee453ff` |
 | Lucid Origin | `7b592283-e8a7-4c5a-9ba6-d18c31f258b9` |
-| SDXL 1.0 | `16e7060a-803e-4df3-97ee-edcfa5dc9cc8` |
+| SDXL 1.0     | `16e7060a-803e-4df3-97ee-edcfa5dc9cc8` |
