@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { CreateJobRequest, STYLE_OPTIONS } from "../types";
 
 interface Props {
@@ -14,20 +14,53 @@ export default function InputPanel({ onSubmit, onSubmitFile, error }: Props) {
   const [maxIllustrations, setMaxIllustrations] = useState(3);
   const [style, setStyle] = useState(STYLE_OPTIONS[0].value);
   const [epubFile, setEpubFile] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const dragCounter = useRef(0);
 
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.name.toLowerCase().endsWith(".epub")) {
+  const processFile = useCallback(async (file: File) => {
+    const name = file.name.toLowerCase();
+    if (name.endsWith(".epub")) {
       setEpubFile(file);
       setText("");
-    } else {
+    } else if (name.endsWith(".txt")) {
       setEpubFile(null);
       const content = await file.text();
       setText(content);
     }
+  }, []);
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processFile(file);
+  };
+
+  const handleDragEnter = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current++;
+    setDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current--;
+    if (dragCounter.current === 0) setDragging(false);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragging(false);
+    dragCounter.current = 0;
+    const file = e.dataTransfer.files?.[0];
+    if (file) processFile(file);
   };
 
   const clearEpub = () => {
@@ -59,30 +92,45 @@ export default function InputPanel({ onSubmit, onSubmitFile, error }: Props) {
         </div>
       )}
 
-      {epubFile ? (
-        <div className="w-full h-64 p-4 border border-gray-300 rounded-lg flex flex-col items-center justify-center bg-gray-50">
-          <svg className="w-12 h-12 text-blue-500 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-          </svg>
-          <p className="text-sm font-medium text-gray-700">{epubFile.name}</p>
-          <p className="text-xs text-gray-400 mt-1">
-            {(epubFile.size / 1024).toFixed(1)} KB
-          </p>
-          <button
-            className="mt-3 text-xs text-red-500 hover:text-red-700 underline"
-            onClick={clearEpub}
-          >
-            파일 제거
-          </button>
-        </div>
-      ) : (
-        <textarea
-          className="w-full h-64 p-4 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm leading-relaxed"
-          placeholder="웹소설 텍스트를 붙여넣으세요..."
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-      )}
+      <div
+        className="relative"
+        onDragEnter={handleDragEnter}
+        onDragLeave={handleDragLeave}
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+      >
+        {dragging && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-blue-500 bg-blue-50/80">
+            <p className="text-sm font-medium text-blue-600">
+              .txt 또는 .epub 파일을 놓으세요
+            </p>
+          </div>
+        )}
+        {epubFile ? (
+          <div className="w-full h-64 p-4 border border-gray-300 rounded-lg flex flex-col items-center justify-center bg-gray-50">
+            <svg className="w-12 h-12 text-blue-500 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+            <p className="text-sm font-medium text-gray-700">{epubFile.name}</p>
+            <p className="text-xs text-gray-400 mt-1">
+              {(epubFile.size / 1024).toFixed(1)} KB
+            </p>
+            <button
+              className="mt-3 text-xs text-red-500 hover:text-red-700 underline"
+              onClick={clearEpub}
+            >
+              파일 제거
+            </button>
+          </div>
+        ) : (
+          <textarea
+            className="w-full h-64 p-4 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm leading-relaxed"
+            placeholder="웹소설 텍스트를 붙여넣거나 파일을 드래그하세요..."
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        )}
+      </div>
 
       <div className="mt-3 flex items-center gap-2">
         <button
