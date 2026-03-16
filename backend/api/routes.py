@@ -2,7 +2,7 @@ import asyncio
 import json
 import os
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 
 import config
@@ -17,6 +17,7 @@ from pipeline.orchestrator import (
 from pipeline.composer import compose_html
 from pipeline.prompt_gen import generate_image_prompt
 from pipeline.image_gen import generate_image
+from pipeline.reader import extract_text_from_epub
 
 router = APIRouter()
 
@@ -25,6 +26,32 @@ router = APIRouter()
 async def create_pipeline_job(req: CreateJobRequest, bg: BackgroundTasks):
     job_id = create_job()
     bg.add_task(run_pipeline, job_id, req.text, req.max_illustrations, req.style)
+    return CreateJobResponse(job_id=job_id)
+
+
+@router.post("/jobs/upload", response_model=CreateJobResponse)
+async def create_pipeline_job_from_file(
+    bg: BackgroundTasks,
+    file: UploadFile = File(...),
+    max_illustrations: int = Form(3),
+    style: str = Form("anime style illustration"),
+):
+    """EPUB 또는 TXT 파일을 업로드하여 파이프라인 작업 생성."""
+    file_bytes = await file.read()
+    filename = (file.filename or "").lower()
+
+    if filename.endswith(".epub"):
+        text = extract_text_from_epub(file_bytes)
+    elif filename.endswith(".txt"):
+        text = file_bytes.decode("utf-8")
+    else:
+        raise HTTPException(400, "지원하지 않는 파일 형식입니다. .epub 또는 .txt 파일만 가능합니다.")
+
+    if not text.strip():
+        raise HTTPException(400, "파일에서 텍스트를 추출할 수 없습니다.")
+
+    job_id = create_job()
+    bg.add_task(run_pipeline, job_id, text, max_illustrations, style)
     return CreateJobResponse(job_id=job_id)
 
 

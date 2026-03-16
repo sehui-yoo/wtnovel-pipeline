@@ -11,7 +11,7 @@ export default function Home() {
   return (
     <div className="min-h-screen py-12 px-4">
       {pipeline.phase === "input" && (
-        <InputPanel onSubmit={pipeline.start} error={pipeline.error} />
+        <InputPanel onSubmit={pipeline.start} onSubmitFile={pipeline.startFromFile} error={pipeline.error} />
       )}
       {pipeline.phase === "progress" && (
         <ProgressTracker

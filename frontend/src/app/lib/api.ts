@@ -13,6 +13,25 @@ export async function createJob(req: CreateJobRequest): Promise<string> {
   return data.job_id;
 }
 
+export async function createJobFromFile(
+  file: File,
+  maxIllustrations: number,
+  style: string,
+): Promise<string> {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("max_illustrations", String(maxIllustrations));
+  formData.append("style", style);
+
+  const res = await fetch(`${API_BASE}/api/jobs/upload`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) throw new Error("Failed to create job from file");
+  const data = await res.json();
+  return data.job_id;
+}
+
 export function subscribeToEvents(
   jobId: string,
   onEvent: (event: SSEEvent) => void,
